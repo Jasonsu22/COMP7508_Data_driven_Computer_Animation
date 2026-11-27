@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>COMP7508 Assignment 3</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Iowan Old Style", Palatino, "Palatino Linotype", Georgia, serif;
+    font-size: 11.5pt;
+    line-height: 1.45;
+    color: #1c1c1c;
+    max-width: 180mm;
+    margin: 0 auto;
+    padding: 0;
+  }
+  h1 { font-size: 18pt; font-weight: 600; margin: 0.6em 0 0.2em; }
+  h2 { font-size: 14pt; font-weight: 600; margin: 1.15em 0 0.35em; page-break-after: avoid; }
+  h3 { font-size: 12pt; font-weight: 600; margin: 0.9em 0 0.25em; page-break-after: avoid; }
+  p { margin: 0.45em 0; }
+  .id { margin: 0; font-size: 12pt; }
+  img { width: 100%; height: auto; display: block; margin: 0.4em 0 0.15em; }
+  img.half { width: 78%; margin-left: auto; margin-right: auto; }
+  img.tall { width: 62%; margin-left: auto; margin-right: auto; }
+  .caption { font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 9.5pt; color: #444; margin: 0 0 0.8em; }
+  table { border-collapse: collapse; width: 100%; margin: 0.4em 0 0.3em; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 4px 8px 4px 0; border-bottom: 1px solid #ccc; vertical-align: top; }
+  th { font-size: 10pt; font-weight: 600; }
+  code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 0.92em; }
+  ul { margin: 0.3em 0 0.4em; padding-left: 1.2em; }
+  li { margin: 0.15em 0; }
+</style>
+</head>
+<body>
+
+<p class="id">Name: Su Chuanzhou</p>
+<p class="id">UID: 3036837980</p>
+
+<h1>COMP7508 Assignment 3: Position-Based Cloth with NVIDIA Warp</h1>
+<p>The cloth is a 4 m × 3 m sheet of 21 × 17 vertices, 357 particles joined by 996 edge constraints, hanging from one vertex at the middle of its top edge. Every step predicts positions under gravity, projects all edge constraints in parallel with a relaxed Jacobi solver, and recovers velocity from the corrected positions. All kernels run through NVIDIA Warp 1.19.0 on the CPU of an Apple Silicon (arm64) Mac.</p>
+
+<h2>1. The PBD step</h2>
+<p>The step follows the simulator on Tutorial 6, slide 16. Each particle has an inverse mass <em>w</em>, which is 1 for free vertices and 0 for the pinned one. Using inverse mass rather than mass lets the pinned vertex be the case <em>m = ∞</em> from slide 10 without a special division.</p>
+
+<table>
+<tr><th>TODO</th><th>Kernel</th><th>What it does</th></tr>
+<tr><td>1</td><td><code>predict_positions</code></td><td>v ← (v + Δt·g) · damping for free vertices; v ← 0 for the pinned vertex</td></tr>
+<tr><td>2</td><td><code>predict_positions</code></td><td>p ← x + Δt·v</td></tr>
+<tr><td>3</td><td><code>project_edges</code></td><td>d = p<sub>a</sub> − p<sub>b</sub>, C = |d| − L</td></tr>
+<tr><td>4</td><td><code>project_edges</code></td><td>Δp<sub>a</sub> = −w<sub>a</sub>/(w<sub>a</sub>+w<sub>b</sub>) · C · d/|d|, Δp<sub>b</sub> = +w<sub>b</sub>/(w<sub>a</sub>+w<sub>b</sub>) · C · d/|d|; zero if |d| &lt; 10<sup>−8</sup> or w<sub>a</sub>+w<sub>b</sub> = 0</td></tr>
+<tr><td>5</td><td><code>gather_corrections</code></td><td>p<sub>i</sub> ← p<sub>i</sub> + α · (Σ Δp) / n<sub>i</sub>, where n<sub>i</sub> is the number of edges at vertex i</td></tr>
+<tr><td>6</td><td><code>update_state</code></td><td>v ← (p − x)/Δt for free vertices, 0 for the pinned vertex</td></tr>
+<tr><td>7</td><td><code>update_state</code></td><td>x ← p for free vertices; the pinned vertex keeps its position</td></tr>
+</table>
+<p class="caption">Table 1. The seven TODOs. Lines 1–2 are slide 16's prediction, 3–5 are the projection, 6–7 are the velocity and position update.</p>
+
+<p>The correction in TODO 4 is slide 8's projection written with inverse masses, since <em>m<sub>j</sub>/(m<sub>i</sub>+m<sub>j</sub>) = w<sub>i</sub>/(w<sub>i</sub>+w<sub>j</sub>)</em>. It moves the two endpoints along the edge until the length is exactly <em>L</em>, and it keeps their centre of mass where it was. When one end is pinned, the free end takes the whole correction. I checked the kernel on a single edge of length 2 and rest length 1: with equal masses each end moves 0.5 inward, and with one end fixed the other moves 1.0. Two endpoints at the same point give a zero correction instead of a division by zero.</p>
+
+<p>Slide 23 repeats the formula for strain limiting with <em>m<sub>j</sub></em> in both lines. The second line should use <em>m<sub>i</sub></em>, as on slide 8; otherwise the centre of mass moves whenever the masses differ.</p>
+
+<p>The edge kernel only writes its two corrections into per-edge arrays, and the gather kernel adds them per vertex afterwards. Every edge in one iteration therefore sees the same positions. This is the Jacobi form of slides 11–15. Gauss–Seidel, which corrects edges one after another, cannot run in parallel without colouring the edges. The price of Jacobi is that a vertex with six edges receives six corrections that all assume the others will not move. Adding them overshoots, so TODO 5 averages them and then scales by the relaxation factor α. Without the average the interior vertices oscillate.</p>
+
+<h2>2. Parameters</h2>
+<table>
+<tr><th>Parameter</th><th>Value</th></tr>
+<tr><td>Grid</td><td>nx = 21, ny = 17; 357 vertices, 640 triangles, 996 edges; width 4 m, height 3 m</td></tr>
+<tr><td>Time</td><td>Δt = 0.01 s, 400 steps (4 s), a frame exported every 2 steps (50 fps video)</td></tr>
+<tr><td>Solver</td><td>64 Jacobi iterations, α = 0.8</td></tr>
+<tr><td>Damping</td><td>0.995 per step on the velocity</td></tr>
+<tr><td>Gravity</td><td>(0, −9.8, −3.0) m/s², as passed in by <code>step()</code>. The −3 in z acts like a steady wind, so the sheet swings out of its starting plane.</td></tr>
+<tr><td>Pin</td><td>vertex 10, the middle of the top row, at (0, 3, 0)</td></tr>
+<tr><td>Device</td><td>Warp 1.19.0, CPU (macOS arm64; no CUDA)</td></tr>
+</table>
+<p class="caption">Table 2. Default settings. They are the starter defaults; nothing was tuned.</p>
+
+<h2>3. Result with the default settings</h2>
+<img src="figures/default_snapshots.png" alt="Default cloth at four times">
+<p class="caption">Figure 1. Default run, front view. The sheet drops from its pin, folds about the vertical line under the pin, swings out of plane under the sideways component of gravity, and settles into a hanging cone after about 3 s.</p>
+
+<p>The pinned vertex stays exactly at (0, 3, 0) in every run in this report; its largest drift over 400 steps is 0. No position ever became NaN or infinite. Over the last second, when the cloth has settled, the mean edge length is 0.66% longer than rest. The longest edges are under the pin: the four edges at the pinned vertex are stretched by 2–10%, and the worst edge, one row lower, by 12%. Every vertex hangs from that one point, so the edges at the top of the middle column carry the weight of the whole sheet. The lowest vertex settles 3.51 m below the pin. The farthest a corner can be from the pin without any stretching is 3.61 m, the diagonal of half the sheet.</p>
+<p>A step costs 1.1 ms on the CPU (64 iterations, two kernel launches each), so the 400-step video simulates in under half a second.</p>
+
+<h2>4. Number of iterations</h2>
+<table>
+<tr><th>Iterations</th><th>Mean |strain|</th><th>Max stretch</th><th>Drop of lowest vertex</th><th>ms / step</th></tr>
+<tr><td>1</td><td>19.8%</td><td>267%</td><td>6.10 m</td><td>0.03</td></tr>
+<tr><td>4</td><td>9.15%</td><td>130%</td><td>4.94 m</td><td>0.14</td></tr>
+<tr><td>16</td><td>2.34%</td><td>39.8%</td><td>3.94 m</td><td>0.29</td></tr>
+<tr><td>64</td><td>0.66%</td><td>12.1%</td><td>3.51 m</td><td>1.13</td></tr>
+<tr><td>128</td><td>0.35%</td><td>6.1%</td><td>3.49 m</td><td>2.25</td></tr>
+</table>
+<p class="caption">Table 3. Settled values (mean over the last 1 s), α = 0.8. A drop above 3.61 m is only possible if the cloth stretches.</p>
+
+<img src="figures/iterations_strain.png" alt="Strain against time for five iteration counts">
+<p class="caption">Figure 2. Edge strain over time on a log scale. From 4 iterations upward, each fourfold increase cuts the mean strain by a factor of about 3.5–4; from 1 to 4 it is 2.2. The cost grows in proportion to the iteration count.</p>
+
+<img class="tall" src="figures/iterations_snapshots.png" alt="Cloth with 1, 4 and 64 iterations">
+<p class="caption">Figure 3. The same scene with 1, 4 and 64 iterations, drawn at the same scale. With one iteration the sheet behaves like rubber: it stretches to almost twice its height at 2 s and then bounces back. With 64 it keeps its size and folds instead of stretching.</p>
+
+<p>Iterations are where PBD's stiffness comes from (slide 18). One projection pass only spreads a correction to a vertex's direct neighbours. The pin's "hold" reaches the bottom of the sheet only after about 16 passes, because the sheet is 16 rows tall. With fewer iterations the bottom rows simply fall, and the stretch they leave behind looks like a soft, elastic material. With more iterations the edges stay close to rest length. The cloth then looks stiffer and the motion turns into bending and folding, which is how real fabric behaves: it resists stretch strongly and bending weakly.</p>
+
+<h2>5. Relaxation factor α</h2>
+<table>
+<tr><th>α</th><th>Mean |strain|, 64 it</th><th>Max stretch, 64 it</th><th>Mean |strain|, 8 it</th><th>Max stretch, 8 it</th></tr>
+<tr><td>0.2</td><td>2.34%</td><td>40.0%</td><td>18.6%</td><td>239%</td></tr>
+<tr><td>0.5</td><td>1.00%</td><td>19.2%</td><td>6.67%</td><td>96.9%</td></tr>
+<tr><td>0.8</td><td>0.66%</td><td>12.1%</td><td>4.74%</td><td>71.4%</td></tr>
+<tr><td>1.0</td><td>0.54%</td><td>11.8%</td><td>3.79%</td><td>60.6%</td></tr>
+</table>
+<p class="caption">Table 4. Settled strain for four values of α at 64 and at 8 iterations. Cost per step does not depend on α.</p>
+
+<img src="figures/alpha_strain.png" alt="Strain against time for four alpha values">
+<p class="caption">Figure 4. Strain over time for four values of α at 64 iterations.</p>
+
+<img class="half" src="figures/alpha_iterations_grid.png" alt="Strain against alpha for 4, 16 and 64 iterations">
+<p class="caption">Figure 5. Settled mean strain for every pair of α and iteration count. The curves line up when the product α × iterations is equal.</p>
+
+<img src="figures/alpha_snapshots.png" alt="Cloth with alpha 0.2 and 0.8">
+<p class="caption">Figure 6. α = 0.2 and α = 0.8 at 64 iterations. The low value gives a visibly longer, softer sheet.</p>
+
+<p>α is the fraction of each averaged correction that is applied, so a smaller α makes every pass do less work and the cloth looks softer. The numbers show how directly the two parameters trade off: what matters is roughly α × iterations. 64 iterations at α = 0.2 give 2.34% mean strain, exactly the same as 16 iterations at α = 0.8. 16 iterations at α = 0.2 give 9.10%, the same as 4 at α = 0.8. In the same way, α = 0.5 at 16 iterations equals α = 1.0 at 8. The only difference is that the low-α run costs four times as much. In this scene α only buys extra stiffness per unit of compute, up to α = 1. The α = 1.0 curve in Figure 4 is as smooth as the others, with no jitter, because averaging over incident edges already keeps the Jacobi step from overshooting. Without that average, α would have to be well below 1 to stay stable.</p>
+
+<h2>6. Discussion: stretching and apparent stiffness</h2>
+<p>None of the parameters in this simulator is a material stiffness. The edges are infinitely stiff by definition (slide 4), and the visible stiffness is just how close the solver gets to that ideal before the step ends. The same cloth therefore looks stiffer with more iterations or a larger α. It also looks stiffer at a coarser resolution, the effect on slide 19:</p>
+<table>
+<tr><th>Grid</th><th>Edges</th><th>Mean |strain|</th><th>Max stretch</th><th>ms / step</th></tr>
+<tr><td>11 × 9</td><td>258</td><td>0.17%</td><td>2.2%</td><td>0.91</td></tr>
+<tr><td>21 × 17</td><td>996</td><td>0.66%</td><td>12.1%</td><td>1.15</td></tr>
+<tr><td>41 × 33</td><td>3912</td><td>2.28%</td><td>65.1%</td><td>2.05</td></tr>
+</table>
+<p class="caption">Table 5. The same 4 m × 3 m sheet at three resolutions, 64 iterations, α = 0.8.</p>
+<p>A finer grid has more rows between the pin and the hem. A correction needs more passes to travel that far, so with the same 64 iterations the 41 × 33 sheet stretches more than three times as much as the default. Changing <code>dt</code> has the same kind of effect, because gravity adds more error per step for the projection to remove. A setting chosen for one resolution and time step does not carry over to another, which is the main practical cost of PBD (slide 19).</p>
+<p>For a high-quality result I would read the parameters this way:</p>
+<ul>
+<li>Set the iteration count from the mesh: at least the number of rows between the pin and the far edge, and several times that for a fabric that should not stretch. Here 64 iterations on 17 rows gives under 1% mean stretch for 1.1 ms per step.</li>
+<li>Keep α near 0.8–1.0. Lowering it makes the cloth softer, but more cheaply than adding iterations, and it is not a real elastic modulus.</li>
+<li>The stretch concentrates at the pin. With one pinned vertex the edges below it carry the whole weight and reach 12% even when the mean is 0.66%. Pinning two corners, or adding strain limiting (section 7), would hold those edges far better than more global iterations.</li>
+<li>If the stiffness has to be independent of iterations and Δt, the next step is XPBD, which gives each constraint a compliance and makes the stiffness a real material parameter.</li>
+</ul>
+
+<h2>7. Bonus</h2>
+<p>Both extensions are in <code>cloth_pbd_bonus.py</code>. It imports the graded kernels from <code>cloth_pbd.py</code> without changing them, adds three kernels of its own, and defines a subclass of the simulator whose <code>step()</code> inserts them into the loop:</p>
+<p style="text-align:center">predict → repeat { project edges, gather, collide } → strain limit → update → friction</p>
+
+<h3>Strain limiting</h3>
+<p>Slides 20–23 describe a projection that only acts when an edge leaves a band: the stretch ratio σ = |x<sub>a</sub> − x<sub>b</sub>| / L is clamped to [σ<sub>min</sub>, σ<sub>max</sub>], and the edge is projected to σ<sub>0</sub>L instead of L. Inside the band it does nothing, so it removes the worst stretch without stiffening the whole sheet. I run 16 extra Jacobi passes of it with α = 1 after the normal iterations, with the band [0.9, 1.05].</p>
+<table>
+<tr><th>Setting</th><th>Mean |strain|</th><th>Max stretch</th><th>Drop of lowest vertex</th><th>ms / step</th></tr>
+<tr><td>4 iterations</td><td>9.15%</td><td>130%</td><td>4.94 m</td><td>0.08</td></tr>
+<tr><td>4 iterations + strain limit</td><td>4.60%</td><td>31.4%</td><td>4.13 m</td><td>0.38</td></tr>
+<tr><td>64 iterations</td><td>0.66%</td><td>12.1%</td><td>3.51 m</td><td>1.14</td></tr>
+</table>
+<p class="caption">Table 6. Strain limiting on a cheap 4-iteration solve. Timings in this table come from the bonus simulator.</p>
+<img src="figures/strain_limit.png" alt="Strain against time with and without strain limiting">
+<p class="caption">Figure 7. Strain limiting cuts the worst stretch of the 4-iteration solve by a factor of four, at a third of the cost of 64 iterations.</p>
+<p>It does not reach the 5% bound, because the limit pass is itself a Jacobi solve and 16 passes are not enough to push a correction through 17 rows. It does what slide 20 promises, though: the over-stretched rubber look of the cheap solve mostly disappears. A Gauss–Seidel limit pass that sweeps downward from the pin row would converge in far fewer passes.</p>
+
+<h3>Collision with a sphere</h3>
+<p>A sphere of radius 0.7 m sits at (0, 0.6, −0.85), clear of the starting plane z = 0 and in the path of the swing. After the prediction, and again after every projection iteration, any vertex inside the sphere is moved out to the surface along the radius. Doing it inside the loop lets the edge constraints and the contact settle together, so the cloth does not get pushed back in by its neighbours. After the velocity update, vertices on the surface lose any velocity pointing into the sphere and 30% of their sliding velocity, a simple friction that lets the cloth rest on the sphere instead of sliding off.</p>
+<img src="figures/sphere_snapshots.png" alt="Cloth draping over a sphere">
+<p class="caption">Figure 8. The cloth swings onto the sphere at 0.31 s and drapes over it. Up to 54 vertices are in contact; the deepest penetration over the whole run is 1 × 10<sup>−7</sup> m. Small blue patches visible through the cloth are depth-sorting errors in matplotlib's renderer, not penetration.</p>
+<p>The collision acts on vertices only. A sphere much smaller than an edge (0.2 m here) could pass between vertices through a triangle. The fix would be to collide edges or triangles, or to give the cloth a thickness. With the T7 rigid-body integrator the sphere could also move and receive the opposite impulse, which would make the contact two-way.</p>
+
+<h2>8. Submitted files</h2>
+<ul>
+<li><code>cloth_pbd.py</code>: the starter with the seven TODOs completed. Nothing outside the TODOs was changed.</li>
+<li><code>cloth.mp4</code>: <code>python cloth_pbd.py --device cpu</code>, default settings, 4 s at 50 fps.</li>
+<li><code>cloth_pbd_bonus.py</code> and <code>cloth_bonus_sphere.mp4</code>: the bonus simulator and its video (sphere plus strain limiting, 64 iterations).</li>
+<li><code>experiments.py</code>: the script that produced every number and figure in this report.</li>
+</ul>
+
+</body>
+</html>

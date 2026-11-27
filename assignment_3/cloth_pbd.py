@@ -19,9 +19,13 @@ def predict_positions(
 ):
     i = wp.tid()
     # TODO 1: Update velocity under gravity and damping, respecting fixed vertices.
+    v = wp.vec3(0.0, 0.0, 0.0)
+    if inverse_mass[i] > 0.0:
+        v = (velocities[i] + dt * gravity) * damping
+    velocities[i] = v
 
     # TODO 2: Predict the next position.
-    predicted[i] = positions[i]
+    predicted[i] = positions[i] + dt * v
 
 
 @wp.kernel
@@ -38,10 +42,21 @@ def project_edges(
     a = edge_a[e]
     b = edge_b[e]
     # TODO 3: Evaluate this edge's distance constraint.
+    d = predicted[a] - predicted[b]
+    length = wp.length(d)
+    c = length - rest_length[e]
 
     # TODO 4: Compute an inverse-mass-weighted correction for each endpoint.
+    wa = inverse_mass[a]
+    wb = inverse_mass[b]
+    w_sum = wa + wb
     correction_a[e] = wp.vec3(0.0, 0.0, 0.0)
     correction_b[e] = wp.vec3(0.0, 0.0, 0.0)
+    # Skip coincident endpoints (no direction) and edges with both ends fixed.
+    if length > 1.0e-8 and w_sum > 0.0:
+        n = d / length
+        correction_a[e] = -(wa / w_sum) * c * n
+        correction_b[e] = (wb / w_sum) * c * n
 
 
 @wp.kernel
@@ -72,7 +87,8 @@ def gather_corrections(
             total += correction_b[edge]
     if count > 0:
         # TODO 5: Apply the gathered corrections with relaxation factor alpha.
-        next_predicted[i] = predicted[i]
+        # Jacobi: average the edge corrections, then relax by alpha.
+        next_predicted[i] = predicted[i] + alpha * total / float(count)
     else:
         next_predicted[i] = predicted[i]
 
@@ -87,10 +103,14 @@ def update_state(
 ):
     i = wp.tid()
     # TODO 6: Recover velocity from the corrected position.
-    velocities[i] = wp.vec3(0.0, 0.0, 0.0)
+    if inverse_mass[i] > 0.0:
+        velocities[i] = (predicted[i] - positions[i]) / dt
+    else:
+        velocities[i] = wp.vec3(0.0, 0.0, 0.0)
 
     # TODO 7: Commit the corrected position, retaining fixed vertices.
-    positions[i] = positions[i]
+    if inverse_mass[i] > 0.0:
+        positions[i] = predicted[i]
 
 
 def read_obj_file(path):

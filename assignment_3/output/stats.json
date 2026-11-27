@@ -1,0 +1,349 @@
+{
+  "checks": {
+    "coincident_endpoints_zero_correction": true,
+    "single_edge_projection_matches_T6": true
+  },
+  "default": {
+    "label": "default (64 it, alpha 0.8)",
+    "mean_strain_pct": 0.6564520210959017,
+    "max_strain_pct": 12.106485247612,
+    "peak_strain_pct": 22.661125659942627,
+    "sag_m": 3.508375585079193,
+    "ms_per_step": 1.1469629199564224,
+    "pin_drift": 0.0,
+    "finite": true,
+    "edges": 996,
+    "vertices": 357
+  },
+  "iterations": [
+    {
+      "label": "iterations 1",
+      "mean_strain_pct": 19.77583558857441,
+      "max_strain_pct": 267.21717596054077,
+      "peak_strain_pct": 670.9619998931885,
+      "sag_m": 6.098858404159546,
+      "ms_per_step": 0.03043791999516543,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "iterations": 1
+    },
+    {
+      "label": "iterations 4",
+      "mean_strain_pct": 9.15045814216137,
+      "max_strain_pct": 129.62143754959106,
+      "peak_strain_pct": 199.66351985931396,
+      "sag_m": 4.941173510551453,
+      "ms_per_step": 0.0840391599922441,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "iterations": 4
+    },
+    {
+      "label": "iterations 16",
+      "mean_strain_pct": 2.3377257958054543,
+      "max_strain_pct": 39.79524743556976,
+      "peak_strain_pct": 68.38816404342651,
+      "sag_m": 3.940062701702118,
+      "ms_per_step": 0.2942337499553105,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "iterations": 16
+    },
+    {
+      "label": "iterations 64",
+      "mean_strain_pct": 0.6564520210959017,
+      "max_strain_pct": 12.106485247612,
+      "peak_strain_pct": 22.661125659942627,
+      "sag_m": 3.508375585079193,
+      "ms_per_step": 1.15084333003324,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "iterations": 64
+    },
+    {
+      "label": "iterations 128",
+      "mean_strain_pct": 0.3478621446993202,
+      "max_strain_pct": 6.128694653511047,
+      "peak_strain_pct": 12.187492847442627,
+      "sag_m": 3.487221112251282,
+      "ms_per_step": 2.974858750021667,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "iterations": 128
+    }
+  ],
+  "alpha": [
+    {
+      "label": "alpha 0.2",
+      "mean_strain_pct": 2.340550322085619,
+      "max_strain_pct": 39.9957971572876,
+      "peak_strain_pct": 68.37817430496216,
+      "sag_m": 3.9414407348632814,
+      "ms_per_step": 1.1522179100575158,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "alpha": 0.2
+    },
+    {
+      "label": "alpha 0.5",
+      "mean_strain_pct": 0.9970953213050961,
+      "max_strain_pct": 19.182594895362854,
+      "peak_strain_pct": 33.54300260543823,
+      "sag_m": 3.598409581184387,
+      "ms_per_step": 1.151891660047113,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "alpha": 0.5
+    },
+    {
+      "label": "alpha 0.8",
+      "mean_strain_pct": 0.6564520210959017,
+      "max_strain_pct": 12.106485247612,
+      "peak_strain_pct": 22.661125659942627,
+      "sag_m": 3.508375585079193,
+      "ms_per_step": 1.1541608400148107,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "alpha": 0.8
+    },
+    {
+      "label": "alpha 1.0",
+      "mean_strain_pct": 0.5365963745862246,
+      "max_strain_pct": 11.82327914237976,
+      "peak_strain_pct": 18.666255474090576,
+      "sag_m": 3.517203378677368,
+      "ms_per_step": 1.1603637500229524,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "alpha": 1.0
+    }
+  ],
+  "alpha_8_iterations": [
+    {
+      "label": "alpha 0.2 @ 8 it",
+      "mean_strain_pct": 18.612247355282307,
+      "max_strain_pct": 238.9276180267334,
+      "peak_strain_pct": 371.0461139678955,
+      "sag_m": 6.0321872472763065,
+      "ms_per_step": 0.15508000004047062,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "alpha": 0.2
+    },
+    {
+      "label": "alpha 0.5 @ 8 it",
+      "mean_strain_pct": 6.670061457902193,
+      "max_strain_pct": 96.93091034889221,
+      "peak_strain_pct": 168.2889223098755,
+      "sag_m": 4.508908562660217,
+      "ms_per_step": 0.15632500006176997,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "alpha": 0.5
+    },
+    {
+      "label": "alpha 0.8 @ 8 it",
+      "mean_strain_pct": 4.736914195120335,
+      "max_strain_pct": 71.40534234046936,
+      "peak_strain_pct": 116.02609157562256,
+      "sag_m": 4.229555644989014,
+      "ms_per_step": 0.15611707996868063,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "alpha": 0.8
+    },
+    {
+      "label": "alpha 1.0 @ 8 it",
+      "mean_strain_pct": 3.788020852953196,
+      "max_strain_pct": 60.57530391216278,
+      "peak_strain_pct": 97.70331382751465,
+      "sag_m": 4.1977974319458005,
+      "ms_per_step": 0.1560070899722632,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "alpha": 1.0
+    }
+  ],
+  "grid": [
+    {
+      "iterations": 4,
+      "alpha": 0.2,
+      "mean_strain_pct": 19.767085373401642
+    },
+    {
+      "iterations": 4,
+      "alpha": 0.5,
+      "mean_strain_pct": 17.087990820407867
+    },
+    {
+      "iterations": 4,
+      "alpha": 0.8,
+      "mean_strain_pct": 9.15045814216137
+    },
+    {
+      "iterations": 4,
+      "alpha": 1.0,
+      "mean_strain_pct": 6.6741326190531245
+    },
+    {
+      "iterations": 16,
+      "alpha": 0.2,
+      "mean_strain_pct": 9.097185768187046
+    },
+    {
+      "iterations": 16,
+      "alpha": 0.5,
+      "mean_strain_pct": 3.7877394817769527
+    },
+    {
+      "iterations": 16,
+      "alpha": 0.8,
+      "mean_strain_pct": 2.3377257958054543
+    },
+    {
+      "iterations": 16,
+      "alpha": 1.0,
+      "mean_strain_pct": 1.9303768202662468
+    },
+    {
+      "iterations": 64,
+      "alpha": 0.2,
+      "mean_strain_pct": 2.340550322085619
+    },
+    {
+      "iterations": 64,
+      "alpha": 0.5,
+      "mean_strain_pct": 0.9970953213050961
+    },
+    {
+      "iterations": 64,
+      "alpha": 0.8,
+      "mean_strain_pct": 0.6564520210959017
+    },
+    {
+      "iterations": 64,
+      "alpha": 1.0,
+      "mean_strain_pct": 0.5365963745862246
+    }
+  ],
+  "resolution": [
+    {
+      "label": "resolution 11x9",
+      "mean_strain_pct": 0.16807048511691391,
+      "max_strain_pct": 2.209471821784973,
+      "peak_strain_pct": 3.2324671745300293,
+      "sag_m": 3.417295899391174,
+      "ms_per_step": 0.9136550000403076,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 258,
+      "vertices": 99,
+      "nx": 11,
+      "ny": 9
+    },
+    {
+      "label": "resolution 21x17",
+      "mean_strain_pct": 0.6564520210959017,
+      "max_strain_pct": 12.106485247612,
+      "peak_strain_pct": 22.661125659942627,
+      "sag_m": 3.508375585079193,
+      "ms_per_step": 1.1547295899799792,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357,
+      "nx": 21,
+      "ny": 17
+    },
+    {
+      "label": "resolution 41x33",
+      "mean_strain_pct": 2.276473695412278,
+      "max_strain_pct": 65.11778581142426,
+      "peak_strain_pct": 105.53855895996094,
+      "sag_m": 3.985990402698517,
+      "ms_per_step": 2.0553458300128113,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 3912,
+      "vertices": 1353,
+      "nx": 41,
+      "ny": 33
+    }
+  ],
+  "strain_limit": [
+    {
+      "label": "4 it",
+      "mean_strain_pct": 9.15045814216137,
+      "max_strain_pct": 129.62143754959106,
+      "peak_strain_pct": 199.66351985931396,
+      "sag_m": 4.941173510551453,
+      "ms_per_step": 0.08466749997751322,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357
+    },
+    {
+      "label": "4 it + strain limit [0.9, 1.05]",
+      "mean_strain_pct": 4.602947764098644,
+      "max_strain_pct": 31.436615347862247,
+      "peak_strain_pct": 53.96498441696167,
+      "sag_m": 4.1272850465774535,
+      "ms_per_step": 0.3903766599978553,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357
+    },
+    {
+      "label": "64 it",
+      "mean_strain_pct": 0.6564520210959017,
+      "max_strain_pct": 12.106485247612,
+      "peak_strain_pct": 22.661125659942627,
+      "sag_m": 3.508375585079193,
+      "ms_per_step": 1.1545670899795368,
+      "pin_drift": 0.0,
+      "finite": true,
+      "edges": 996,
+      "vertices": 357
+    }
+  ],
+  "sphere": {
+    "center": [
+      0.0,
+      0.6,
+      -0.85
+    ],
+    "radius": 0.7,
+    "first_contact_s": 0.31,
+    "max_contact_vertices": 54,
+    "final_contact_vertices": 53,
+    "max_penetration_m": 1.062642231985933e-07
+  }
+}
